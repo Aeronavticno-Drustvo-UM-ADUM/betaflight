@@ -14,7 +14,8 @@ tools/stlink-flash/flash.sh              # flash the newest hex for the target
   The CMSIS pack for a detected chip is downloaded on first use. Override with `PYOCD_TARGET=<name>`.
 - Each run is logged to `tools/stlink-flash/logs/` and common failures print a hint
   (no probe, permissions, wrong flash algorithm, read protection, SWD wiring).
-- After the first flash run `defaults` then `save` in the CLI: the config saved in flash is only replaced then.
+- No `defaults`/`save` needed after flashing: SATELLITEBOARD always boots on the compiled defaults
+  (`USE_CONFIG_DEFAULTS_ONLY`, `target/SATELLITEBOARD/config.c`); a saved config is ignored.
 
 ## Troubleshooting (macOS, learned 2026-11-21)
 

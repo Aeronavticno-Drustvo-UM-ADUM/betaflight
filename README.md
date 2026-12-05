@@ -182,7 +182,7 @@ tools/stlink-flash/flash.sh            # flashes over SWD, see tools/stlink-flas
 
 Use an ST-Link on the SWD header. The script detects the chip (medium density STM32F103, pyocd target `stm32f103cb`), logs to `tools/stlink-flash/logs/` and prints hints on failure.
 
-After the first flash, open the CLI and run `defaults` then `save`. Pin layouts are stored in the saved config, so a board that ran another firmware keeps its old pins until then.
+No `defaults`/`save` is needed after flashing: the board always boots on the compiled defaults, see "Config" above.
 
 ## Configurator
 
