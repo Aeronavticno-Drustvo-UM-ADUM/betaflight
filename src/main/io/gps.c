@@ -174,6 +174,8 @@ enum {
 #define UBLOX_CFG_MSGOUT_NMEA_RMC_UART1     0x209100ac // U1
 #define UBLOX_CFG_MSGOUT_UBX_NAV_PVT_UART1  0x20910007 // U1
 #define UBLOX_CFG_MSGOUT_UBX_NAV_SAT_UART1  0x20910016 // U1
+#define UBLOX_CFG_SIGNAL_SBAS_ENA           0x10310020 // L
+#define UBLOX_CFG_SIGNAL_SBAS_L1CA_ENA      0x10310005 // L
 
 #define UBLOX_VALSET_LAYER_RAM  0x01
 #define UBLOX_VALSET_MAX_DATA   40
@@ -193,6 +195,12 @@ enum {
 
 #define UBLOX_GNSS_ENABLE     0x1
 #define UBLOX_GNSS_DEFAULT_SIGCFGMASK 0x10000
+
+// Navigation solution rate; a target can set its own (e.g. 8 Hz on SATELLITEBOARD)
+#ifndef GPS_UBLOX_NAV_RATE_HZ
+#define GPS_UBLOX_NAV_RATE_HZ 5
+#endif
+#define GPS_UBLOX_MEAS_RATE_MS (1000 / GPS_UBLOX_NAV_RATE_HZ)
 
 #define UBLOX_DYNMODE_PEDESTRIAN  3
 #define UBLOX_DYNMODE_AIRBORNE_1G 6
@@ -579,6 +587,18 @@ static void ubloxSetNavRateValSet(uint16_t measRateMs)
     ubloxValSetSend(&tx_buffer, offset);
 }
 
+// SBAS on or off (sbasMode) on M9 and above; the SBAS satellite search stays automatic, as in INAV
+static void ubloxSetSbasValSet(void)
+{
+    const uint8_t enable = (gpsConfig()->sbasMode != SBAS_NONE) ? 1 : 0;
+    ubx_message tx_buffer;
+    uint8_t offset;
+    ubloxValSetBegin(&tx_buffer);
+    offset = ubloxValSetAdd(&tx_buffer, 0, UBLOX_CFG_SIGNAL_SBAS_ENA, enable, 1);
+    offset = ubloxValSetAdd(&tx_buffer, offset, UBLOX_CFG_SIGNAL_SBAS_L1CA_ENA, enable, 1);
+    ubloxValSetSend(&tx_buffer, offset);
+}
+
 static void ubloxSendNAV5Message(bool airborne) {
     if (gpsData.ubloxM9orAbove) {
 #if defined(GPS_UBLOX_MODE_AIRBORNE_1G)
@@ -812,14 +832,14 @@ void gpsInitUblox(void)
                         break;
                     case 12:
                         if (gpsData.ubloxM9orAbove) {
-                            ubloxSetNavRateValSet(200); // 5Hz
+                            ubloxSetNavRateValSet(GPS_UBLOX_MEAS_RATE_MS);
                             break;
                         }
-                        ubloxSetNavRate(0xC8, 1, 1); // set rate to 5Hz (measurement period: 200ms, navigation rate: 1 cycle)
+                        ubloxSetNavRate(GPS_UBLOX_MEAS_RATE_MS, 1, 1); // measurement period, navigation rate: 1 cycle, UTC time
                         break;
                     case 13:
                         if (gpsData.ubloxM9orAbove) {
-                            gpsData.state_position++; // legacy CFG-SBAS is not available, module keeps its SBAS defaults
+                            ubloxSetSbasValSet(); // legacy CFG-SBAS is not available on M9 and above
                         } else {
                             ubloxSetSbas();
                         }

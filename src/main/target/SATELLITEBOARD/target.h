@@ -84,6 +84,8 @@
 // GPS: only enabled by common_pre.h for >256 KB parts
 #define USE_GPS
 #define USE_GPS_UBLOX
+#define GPS_UBLOX_NAV_RATE_HZ   8   // owner 2026-12-08: M10 at 8 Hz
+#define TASK_GPS_RATE           1000    // owner 2026-12-08: parse GPS bytes every 1 ms, ADUM_GPS_PVT sent right after a solution
 
 // Only enabled by common_pre.h for >256 KB parts
 //#define USE_TELEMETRY_MAVLINK

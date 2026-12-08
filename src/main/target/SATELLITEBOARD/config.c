@@ -54,7 +54,8 @@ void targetConfiguration(void)
 
     featureConfigSet(FEATURE_GPS);
     gpsConfigMutable()->provider = GPS_UBLOX;
-    gpsConfigMutable()->autoConfig = GPS_AUTOCONFIG_ON;
+    gpsConfigMutable()->autoConfig = GPS_AUTOCONFIG_ON;      // rate (GPS_UBLOX_NAV_RATE_HZ in target.h), messages, SBAS, dynamic model
+    gpsConfigMutable()->sbasMode = SBAS_AUTO;                // SBAS on, automatic satellite search
 
     // DShot300, output only (no telemetry, no bidirectional); motorPwmRate does not apply (one frame per update)
     // Fallback to standard PWM: PWM_TYPE_STANDARD and motorPwmRate = 400 (2.5 ms period, fits the 2000 us max pulse)

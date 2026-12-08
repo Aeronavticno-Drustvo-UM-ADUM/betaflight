@@ -65,8 +65,8 @@ servos never share a timer with the motors.
 - Motors use DMA for DShot300 (F3 DShot driver built for F1, `29b7036de`); servos are plain PWM.
 - TIM1 is an advanced timer: outputs need MOE (main output enable), checked by the bench pin test.
 
-**Config:** the board always boots on compiled defaults (`target/SATELLITEBOARD/config.c`: MAVLink on UART1 460800 with a 512 B RX buffer, GPS on
-UART2, motors DShot300 output only, 1000-2000 us external range; PWM 400 Hz fallback in config.c). A saved config is never loaded (`USE_CONFIG_DEFAULTS_ONLY`, `config/config.c`
+**Config:** the board always boots on compiled defaults (`target/SATELLITEBOARD/config.c`: MAVLink on UART1 460800 with a 512 B RX buffer, UBlox GPS on
+UART2 115200 with auto-config, 8 Hz, SBAS auto, motors DShot300 output only, 1000-2000 us external range; PWM 400 Hz fallback in config.c). A saved config is never loaded (`USE_CONFIG_DEFAULTS_ONLY`, `config/config.c`
 `readEEPROM()`): CLI `set`/`save` changes last only until the next reboot. To change the config, edit `config.c` and flash.
 
 ## How it works
@@ -82,7 +82,7 @@ UART2, motors DShot300 output only, 1000-2000 us external range; PWM 400 Hz fall
 - **Watchdog:** IWDG, 250 ms nominal (LSI +-50 %), STM32F10X only; fed each task cycle and inside the config erase/program loop.
 - **CLI settings** (`servoDriverConfig`, `PG_SERVO_DRIVER_CONFIG` 557): `sd_link_timeout_ms` (500, 100-5000), `sd_boot_grace_ms` (2000, 0-10000).
 - **Board to master:** a 1 Hz `HEARTBEAT` (DISARMED: base_mode 0 / STANDBY; ARMED: `SAFETY_ARMED` / ACTIVE; FAILSAFE: 0 / CRITICAL), a 1 Hz `SYS_STATUS` (`errors_comm`, `drop_rate_comm` from sequence gaps, `errors_count1` TX drops, `errors_count2` clamps and no-value values; uint16 wrap), `STATUSTEXT` (`NOT READY: <reason>` WARNING, 1 Hz while not ready; `FAILSAFE: link lost` / `link restored` CRITICAL; `LINK: low frame rate` WARNING when < 20 AUX frames in 1 s, max every 10 s), and an **`ADUM_GPS_PVT`** (id 13000) for every UBX NAV-PVT solution (fix type incl. DGPS/RTK float/RTK fixed, time, position, velocity, accuracies). Heading is flagged valid with a 3D fix above 0.3 m/s. `ADUM_MAGNETOMETER` (13001) is not implemented yet (needs a magnetometer driver; I2C1 on the free pins PB8/PB9 needs the AFIO remap that the F1 I2C driver does not set yet).
-- GPS (UBlox, set the UART in Ports): the driver configures M9/M10 modules with `UBX-CFG-VALSET` (module detected through `UBX-MON-VER`; SBAS and constellation settings stay at the module defaults on those). Older modules use the original commands.
+- GPS (UBlox, set the UART in Ports): the driver configures M9/M10 modules with `UBX-CFG-VALSET` (module detected through `UBX-MON-VER`): rate (`GPS_UBLOX_NAV_RATE_HZ`, default 5 Hz, 8 Hz on SATELLITEBOARD, bytes parsed every 1 ms there: `TASK_GPS_RATE`), messages, dynamic model, SBAS on/off from `gps_sbas_mode` (`CFG-SIGNAL-SBAS_ENA`, satellite search automatic). Constellation settings stay at the module defaults. Older modules use the original commands.
 - Motors use **DShot300** (output only, no telemetry, no bidirectional), set in `config.c`. Fallback: standard PWM 400 Hz (`PWM_TYPE_STANDARD`, see the comment in `config.c`). SITL uses the PWM/identity path.
 - Everything else is removed to fit: OSD, blackbox, LED strip, VTX, SPI, beeper, most serial RX protocols and telemetry, resource remapping, plus the unused Open Location Code library (`make/source.mk`). Flash use is 87344 B (text+data) of 126 KB, static RAM 15460 B of 20 KB (2 KB of it is the reserved stack).
 - The CLI and MSP over USB/UART still work. The gyro, attitude and PID tabs of the configurator show nothing useful.
