@@ -1,5 +1,7 @@
 # Status
 
+**GPS M10 + compass (2026-12-08, branch `adum-master+compass`, `f48460f4f`, `be1a9dc66`, `55d30b0ba`):** Bench with HGLRC M100 (u-blox M10 + QMC5883L): GPS on UART2 auto-configured over `CFG-VALSET` (8 Hz, SBAS on, NMEA off, airborne 4G), bytes parsed every 1 ms (`TASK_GPS_RATE` 1000), `ADUM_GPS_PVT` sent per NAV-PVT. M10 detection needed 2 of 3 MON-VER polls after an MCU reset (fix `be1a9dc66`). Compass on I2C1 PB8/PB9 detected (QMC5883L, 0 I2C errors), `ADUM_MAGNETOMETER` at 10 Hz, `txDrops` 0. CPU load 4 %, RAM 91.7 %. Earlier "no GPS data" was a missing 5 V supply on the bench, not firmware. SITL suite 7/7 (363 checks, 1 known). Open: power-up detection test (board + GPS together), SBAS DGPS outdoors, compass magnitude ~1130 mG uncalibrated, compass alignment on the airframe, INAV does not use `ADUM_GPS_PVT` / `ADUM_MAGNETOMETER` yet.
+
 **Next (2026-11-21): DShot300 motor output, output only (owner decision).** `docs/dshot_output.md` steps 1-4 done (`29b7036de` driver, `60bf0d976` servo driver conversion, step 4 = DShot300 selected in `config.c`, PWM 400 Hz fallback in comment). Not flashed or bench-tested yet. Bench 2026-11-22: (a) DShot timer ARR bug fixed `34ebf7601`; (b) 200 Hz too slow for the BLHeli_32 ESC -> servo task 1 kHz `ffebdfb08` (CPU 5.2 % at 1 kHz, link 100 frames/s); DShot300 spins M1. Next: B2-B7 with the owner.
 
 **Master link 500 Hz (2026-11-22/23):** UART1 460800, RX buffer 512 B (`8bdc513cf`); INAV sends a fixed 500 Hz. Bench: INAV combined suite 251/251 (real master), `test/hw` hw_01-04 109/109 with the fake master at 500 Hz (499.8 frames/s counted, 0 parse errors, maxCycleGapUs 1106). Open items before flight: INAV `docs/adum/TODO.md` "Today 2026-11-22" L6.
@@ -52,7 +54,7 @@ Setup, details also in the INAV repo memory/STATUS:
 - Config for the PCB: compiled defaults only, `src/main/target/SATELLITEBOARD/config.c` (MAVLink UART1, GPS UART2, UART3 off); `test/servo_config.txt` stays the SITL variant.
 - Firmware fixes found on the bench (TODO S): USART1 remap (UART1 on PB6/PB7), TIM2 partial remap 1 (PA15/PB3), SWD re-enabled after the remaps. All in `targetPreInit()` (`target.c`), no upstream driver change.
 - Verified: HEARTBEAT/SYS_STATUS received, servo outputs S4-S8 (PA8, PA9, PA10, PA15, PB3) 50 Hz on the scope. Clock 72 MHz (8 MHz crystal). The first "no pulses" was a PCB power problem.
-- Not verified yet: motor timing on the scope, GPS on UART2, IWDG, `save` vs IWDG, UART re-init.
+- Not verified yet: motor timing on the scope, IWDG, `save` vs IWDG, UART re-init.
 - Tools: `test/tools/send_aux_channels.py --port <FTDI B>` (sine on servos, disarmed; `--arm --motors` only with props off). `test/tools/read_diag.py`: diagnostic counters over SWD (arm state ground truth). ST-Link + `openocd -f interface/stlink.cfg -f target/stm32f1x.cfg -c init -c "mdw <addr> <n>" -c shutdown` reads registers of the running board.
 
 ## HW output check (2026-11-12, updated 2026-11-13; details `docs/hw_bench_report.md`)
