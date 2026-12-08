@@ -184,6 +184,7 @@ enum {
 #define UBLOX_HW_VERSION_M9     0x00190000
 #define UBLOX_HW_VERSION_M10    0x000A0000
 #define UBLOX_MON_VER_HW_OFFSET 30
+#define UBLOX_MON_VER_MAX_POLLS 3   // a module that is still starting can miss the first poll
 #define UBLOX_MON_VER_HW_LENGTH 10
 
 #define UBLOX_MODE_ENABLED    0x1
@@ -316,6 +317,7 @@ typedef enum {
 #define GPS_MAX_WAIT_DATA_RX 30
 
 gpsData_t gpsData;
+static uint8_t monVerPolls;     // MON-VER polls without reply since the last (re)connect
 
 PG_REGISTER_WITH_RESET_TEMPLATE(gpsConfig_t, gpsConfig, PG_GPS_CONFIG, 0);
 
@@ -865,8 +867,10 @@ void gpsInitUblox(void)
                 case UBLOX_ACK_WAITING:
                     if ((++gpsData.ackTimeoutCounter) == UBLOX_ACK_TIMEOUT_MAX_COUNT) {
                         if (!gpsData.ubloxVersionKnown) {
-                            // no MON-VER reply, assume an older module and use the legacy configuration
-                            gpsData.ubloxVersionKnown = true;
+                            // no MON-VER reply: poll again, after the last poll assume an older module (legacy configuration)
+                            if (++monVerPolls >= UBLOX_MON_VER_MAX_POLLS) {
+                                gpsData.ubloxVersionKnown = true;
+                            }
                             gpsData.ackState = UBLOX_ACK_IDLE;
                         } else {
                             gpsSetState(GPS_STATE_LOST_COMMUNICATION);
@@ -980,6 +984,10 @@ void gpsUpdate(timeUs_t currentTimeUs)
             }
             gpsSol.numSat = 0;
             DISABLE_STATE(GPS_FIX);
+            // Ask for the module generation again: the first MON-VER poll can time out while the module still boots
+            gpsData.ubloxVersionKnown = false;
+            gpsData.ubloxM9orAbove = false;
+            monVerPolls = 0;
             gpsSetState(GPS_STATE_INITIALIZING);
             break;
 
