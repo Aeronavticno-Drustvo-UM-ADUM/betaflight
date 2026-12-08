@@ -68,3 +68,7 @@ void compassPreInit(void);
 void compassStartCalibration(void);
 bool compassIsCalibrationComplete(void);
 
+#ifdef USE_SERVO_DRIVER
+bool compassGetNewSample(uint32_t *sampleTimeMs);
+#endif
+

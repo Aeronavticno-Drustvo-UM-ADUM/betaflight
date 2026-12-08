@@ -51,6 +51,9 @@ void targetPreInit(void)
     // TIM2 CH1/CH2 on PA15/PB3 instead of PA0/PA1 (PA2/PA3 stay UART2, CH3/CH4 are unused)
     GPIO_PinRemapConfig(GPIO_PartialRemap1_TIM2, ENABLE);
 
+    // I2C1 (compass) on PB8/PB9 instead of PB6/PB7; the I2C driver does not set the remap itself
+    GPIO_PinRemapConfig(GPIO_Remap_I2C1, ENABLE);
+
     // The remap calls above switch the debug port off: enable SWD again (JTAG stays off, PA15/PB3 stay usable)
     GPIO_PinRemapConfig(GPIO_Remap_SWJ_JTAGDisable, ENABLE);
 }

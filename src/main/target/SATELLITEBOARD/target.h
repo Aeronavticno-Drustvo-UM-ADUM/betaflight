@@ -87,6 +87,18 @@
 #define GPS_UBLOX_NAV_RATE_HZ   8   // owner 2026-12-08: M10 at 8 Hz
 #define TASK_GPS_RATE           1000    // owner 2026-12-08: parse GPS bytes every 1 ms, ADUM_GPS_PVT sent right after a solution
 
+// Compass of the GPS module (QMC5883L or HMC5883L, auto-detected) on I2C1, sent as ADUM_MAGNETOMETER
+// I2C1 on PB8/PB9 needs the AFIO remap in target.c (PB6/PB7 are UART1). Interrupt driven, no DMA.
+#define USE_I2C
+#define USE_I2C_DEVICE_1
+#define I2C1_SCL                PB8
+#define I2C1_SDA                PB9
+#define I2C1_CLOCKSPEED         400     // kHz; the default 800 is above the 400 kHz both compass chips support
+#define USE_MAG
+#define USE_MAG_QMC5883
+#define USE_MAG_HMC5883
+#define MAG_I2C_INSTANCE        (I2CDEV_1)
+
 // Only enabled by common_pre.h for >256 KB parts
 //#define USE_TELEMETRY_MAVLINK
 

@@ -29,6 +29,7 @@ Branch: `master+adum+sat`. Rules for agents: [`CLAUDE.md`](CLAUDE.md).
 | Servos S1-S6 | PA6, PB1, PA7, PB3, PB0, PA15 (TIM3; TIM2 with partial remap 1) |
 | Motors M1-M3 | PA8, PA9, PA10 (TIM1, motors only) |
 | UART1 / UART2 / UART3 | PB7 RX, PB6 TX (link to the master, remapped) / PA3 RX, PA2 TX (GPS connector) / PB11 RX, PB10 TX (free) |
+| I2C1 | PB8 SCL, PB9 SDA (GPS module compass, remapped, 400 kHz, no DMA) |
 | USB virtual COM port | for the configurator |
 | LED | PC15 |
 
@@ -66,7 +67,7 @@ servos never share a timer with the motors.
 - TIM1 is an advanced timer: outputs need MOE (main output enable), checked by the bench pin test.
 
 **Config:** the board always boots on compiled defaults (`target/SATELLITEBOARD/config.c`: MAVLink on UART1 460800 with a 512 B RX buffer, UBlox GPS on
-UART2 115200 with auto-config, 8 Hz, SBAS auto, motors DShot300 output only, 1000-2000 us external range; PWM 400 Hz fallback in config.c). A saved config is never loaded (`USE_CONFIG_DEFAULTS_ONLY`, `config/config.c`
+UART2 115200 with auto-config, 8 Hz, SBAS auto, compass on I2C1 auto-detected (QMC5883L or HMC5883L, default alignment CW0, no calibration offsets), motors DShot300 output only, 1000-2000 us external range; PWM 400 Hz fallback in config.c). A saved config is never loaded (`USE_CONFIG_DEFAULTS_ONLY`, `config/config.c`
 `readEEPROM()`): CLI `set`/`save` changes last only until the next reboot. To change the config, edit `config.c` and flash.
 
 ## How it works
@@ -81,10 +82,10 @@ UART2 115200 with auto-config, 8 Hz, SBAS auto, motors DShot300 output only, 100
 - **Config lock:** while ARMED or FAILSAFE the CLI (enter, `save`, `reboot`, `defaults`, `motor`) and MSP (`MSP_EEPROM_WRITE`, `MSP_SET_MOTOR`, `MSP_RESET_CONF`, `MSP_REBOOT`) are refused. `ARMING_FLAG(ARMED)` stays set in FAILSAFE.
 - **Watchdog:** IWDG, 250 ms nominal (LSI +-50 %), STM32F10X only; fed each task cycle and inside the config erase/program loop.
 - **CLI settings** (`servoDriverConfig`, `PG_SERVO_DRIVER_CONFIG` 557): `sd_link_timeout_ms` (500, 100-5000), `sd_boot_grace_ms` (2000, 0-10000).
-- **Board to master:** a 1 Hz `HEARTBEAT` (DISARMED: base_mode 0 / STANDBY; ARMED: `SAFETY_ARMED` / ACTIVE; FAILSAFE: 0 / CRITICAL), a 1 Hz `SYS_STATUS` (`errors_comm`, `drop_rate_comm` from sequence gaps, `errors_count1` TX drops, `errors_count2` clamps and no-value values; uint16 wrap), `STATUSTEXT` (`NOT READY: <reason>` WARNING, 1 Hz while not ready; `FAILSAFE: link lost` / `link restored` CRITICAL; `LINK: low frame rate` WARNING when < 20 AUX frames in 1 s, max every 10 s), and an **`ADUM_GPS_PVT`** (id 13000) for every UBX NAV-PVT solution (fix type incl. DGPS/RTK float/RTK fixed, time, position, velocity, accuracies). Heading is flagged valid with a 3D fix above 0.3 m/s. `ADUM_MAGNETOMETER` (13001) is not implemented yet (needs a magnetometer driver; I2C1 on the free pins PB8/PB9 needs the AFIO remap that the F1 I2C driver does not set yet).
+- **Board to master:** a 1 Hz `HEARTBEAT` (DISARMED: base_mode 0 / STANDBY; ARMED: `SAFETY_ARMED` / ACTIVE; FAILSAFE: 0 / CRITICAL), a 1 Hz `SYS_STATUS` (`errors_comm`, `drop_rate_comm` from sequence gaps, `errors_count1` TX drops, `errors_count2` clamps and no-value values; uint16 wrap), `STATUSTEXT` (`NOT READY: <reason>` WARNING, 1 Hz while not ready; `FAILSAFE: link lost` / `link restored` CRITICAL; `LINK: low frame rate` WARNING when < 20 AUX frames in 1 s, max every 10 s), and an **`ADUM_GPS_PVT`** (id 13000) for every UBX NAV-PVT solution (fix type incl. DGPS/RTK float/RTK fixed, time, position, velocity, accuracies). Heading is flagged valid with a 3D fix above 0.3 m/s. An **`ADUM_MAGNETOMETER`** (id 13001) for every compass sample (compass task, 10 Hz): instance 0, `time_ms` = `millis()` of the sample, X/Y/Z in mGauss from the aligned driver values (QMC5883L 8 G range: 3000 LSB/G; HMC5883L 1.3 Ga gain: 1090 LSB/G). The compass is detected at boot only; none found: no frames.
 - GPS (UBlox, set the UART in Ports): the driver configures M9/M10 modules with `UBX-CFG-VALSET` (module detected through `UBX-MON-VER`): rate (`GPS_UBLOX_NAV_RATE_HZ`, default 5 Hz, 8 Hz on SATELLITEBOARD, bytes parsed every 1 ms there: `TASK_GPS_RATE`), messages, dynamic model, SBAS on/off from `gps_sbas_mode` (`CFG-SIGNAL-SBAS_ENA`, satellite search automatic). Constellation settings stay at the module defaults. Older modules use the original commands.
 - Motors use **DShot300** (output only, no telemetry, no bidirectional), set in `config.c`. Fallback: standard PWM 400 Hz (`PWM_TYPE_STANDARD`, see the comment in `config.c`). SITL uses the PWM/identity path.
-- Everything else is removed to fit: OSD, blackbox, LED strip, VTX, SPI, beeper, most serial RX protocols and telemetry, resource remapping, plus the unused Open Location Code library (`make/source.mk`). Flash use is 87344 B (text+data) of 126 KB, static RAM 15460 B of 20 KB (2 KB of it is the reserved stack).
+- Everything else is removed to fit: OSD, blackbox, LED strip, VTX, SPI, beeper, most serial RX protocols and telemetry, resource remapping, plus the unused Open Location Code library (`make/source.mk`). Flash use is 97152 B (text+data) of 126 KB, static RAM 18788 B of 20 KB (2 KB of it is the reserved stack).
 - The CLI and MSP over USB/UART still work. The gyro, attitude and PID tabs of the configurator show nothing useful.
 
 ## Build
@@ -215,7 +216,7 @@ Every run writes `runs/<time>_<test>/summary.json`. Details: [`test/README.md`](
 
 Open design decisions and safety risks are listed in [`TODO.md`](TODO.md) and, across both repos, in `../inav/docs/adum/TODO.md`. They need an owner decision before anyone changes that behaviour.
 
-- Servo/motor output feedback, the magnetometer (`ADUM_MAGNETOMETER`), sysid/compid.
+- Servo/motor output feedback, sysid/compid.
 - Aircraft tests: real ESCs and servos, power and noise, endurance (`../inav/docs/adum/flight_readiness.md`, parts A and B).
 - Bench items still open: watchdog (IWDG) under a firmware hang, reset while armed, pin-level output checks.
 

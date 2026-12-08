@@ -698,6 +698,9 @@ void init(void)
         setArmingDisabled(ARMING_DISABLED_NO_GYRO);
     }
 
+#elif defined(USE_MAG)
+    // Servo driver: no gyro/acc detection, only the compass (sent to the master as ADUM_MAGNETOMETER)
+    compassInit();
 #endif // !USE_SERVO_DRIVER
 
     systemState |= SYSTEM_STATE_SENSORS_READY;

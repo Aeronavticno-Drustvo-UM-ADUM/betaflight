@@ -20,6 +20,7 @@
  */
 
 #include <stdio.h>   // before platform.h: the MAVLink headers include it and sprintf is poisoned afterwards
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -28,6 +29,7 @@
 
 #ifdef USE_SERVO_DRIVER
 
+#include "common/axis.h"
 #include "common/maths.h"
 #include "common/time.h"
 #include "common/utils.h"
@@ -54,6 +56,9 @@
 
 #include "pg/motor.h"
 #include "pg/pg_ids.h"
+
+#include "sensors/compass.h"
+#include "sensors/sensors.h"
 
 #define SERVO_DRIVER_ONE_SECOND_US      1000000
 #define SERVO_DRIVER_MAVLINK_SYSID      1       // not checked on receive, placeholders until the ids are agreed
@@ -526,6 +531,44 @@ static void servoDriverSendGpsPvt(const gpsPvt_t *pvt)
     servoDriverSend(&msg);
 }
 
+#ifdef USE_MAG
+// Driver output scale of the detected compass, as configured by its driver; 0 for a chip not handled here
+static float servoDriverMagLsbPerGauss(void)
+{
+    switch (detectedSensors[SENSOR_INDEX_MAG]) {
+    case MAG_QMC5883:
+        return 3000.0f;     // compass_qmc5883l.c: RNG 8 G, 3000 LSB/G (QMC5883L datasheet, field range 8 G)
+    case MAG_HMC5883:
+        return 1090.0f;     // compass_hmc5883l.c: CRB 0x20 (1.3 Ga), 1090 LSB/Gauss (HMC5883L datasheet, table 9)
+    default:
+        return 0.0f;
+    }
+}
+
+// Aligned compass value (mag.magADC, driver LSB) to milligauss
+static int16_t servoDriverMagToMilliGauss(float value, float lsbPerGauss)
+{
+    const float milliGauss = value * 1000.0f / lsbPerGauss;
+    return (int16_t)lrintf(constrainf(milliGauss, INT16_MIN, INT16_MAX));
+}
+
+// ADUM_MAGNETOMETER: aligned field (X front, Y right, Z down; calibration offsets are zero) in milligauss
+static void servoDriverSendMagnetometer(uint32_t sampleTimeMs)
+{
+    const float lsbPerGauss = servoDriverMagLsbPerGauss();
+    if (lsbPerGauss == 0.0f) {
+        return;
+    }
+    mavlink_message_t msg;
+    mavlink_msg_adum_magnetometer_pack(SERVO_DRIVER_MAVLINK_SYSID, SERVO_DRIVER_MAVLINK_COMPID, &msg,
+        0, sampleTimeMs,
+        servoDriverMagToMilliGauss(mag.magADC[X], lsbPerGauss),
+        servoDriverMagToMilliGauss(mag.magADC[Y], lsbPerGauss),
+        servoDriverMagToMilliGauss(mag.magADC[Z], lsbPerGauss));
+    servoDriverSend(&msg);
+}
+#endif
+
 static void servoDriverHandleAux(const mavlink_message_t *msg, timeUs_t currentTimeUs)
 {
     mavlink_adum_aux_channels_t aux;
@@ -838,6 +881,13 @@ void servoDriverUpdate(timeUs_t currentTimeUs)
         if (gpsGetNewPvt(&pvt)) {
             servoDriverSendGpsPvt(&pvt);
         }
+
+#ifdef USE_MAG
+        uint32_t magSampleTimeMs;
+        if (compassGetNewSample(&magSampleTimeMs)) {    // one frame per compass sample (compass task, 10 Hz)
+            servoDriverSendMagnetometer(magSampleTimeMs);
+        }
+#endif
     }
 }
 

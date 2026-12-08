@@ -114,6 +114,11 @@ void pgResetFn_compassConfig(compassConfig_t *compassConfig)
 static int16_t magADCRaw[XYZ_AXIS_COUNT];
 static uint8_t magInit = 0;
 
+#ifdef USE_SERVO_DRIVER
+static bool magNewSample;           // a sample completed since the last compassGetNewSample()
+static uint32_t magSampleTimeMs;    // millis() of that sample
+#endif
+
 void compassPreInit(void)
 {
 #ifdef USE_SPI
@@ -373,6 +378,11 @@ uint32_t compassUpdate(timeUs_t currentTimeUs)
         mag.magADC[Z] -= magZero->raw[Z];
     }
 
+#ifdef USE_SERVO_DRIVER
+    magNewSample = true;
+    magSampleTimeMs = millis();
+#endif
+
     if (tCal != 0) {
         if ((currentTimeUs - tCal) < 30000000) {    // 30s: you have 30s to turn the multi in all directions
             LED0_TOGGLE;
@@ -394,4 +404,17 @@ uint32_t compassUpdate(timeUs_t currentTimeUs)
 
     return TASK_PERIOD_HZ(10);
 }
+
+#ifdef USE_SERVO_DRIVER
+// Returns true once per completed sample; the sample itself is in mag.magADC
+bool compassGetNewSample(uint32_t *sampleTimeMs)
+{
+    if (!magNewSample) {
+        return false;
+    }
+    magNewSample = false;
+    *sampleTimeMs = magSampleTimeMs;
+    return true;
+}
+#endif
 #endif // USE_MAG

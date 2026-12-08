@@ -6,4 +6,6 @@ INCLUDE_DIRS := $(ROOT)/lib/main/MAVLink_adum $(INCLUDE_DIRS)
 
 TARGET_SRC = \
             drivers/accgyro/accgyro_fake.c \
+            drivers/compass/compass_hmc5883l.c \
+            drivers/compass/compass_qmc5883l.c \
             io/servo_driver.c
