@@ -37,6 +37,9 @@
     <message id="13000" name="ADUM_GPS_PVT">
       <description>Position, velocity and time (PVT) solution streamed by the ADUM GPS-RTK module to the flight controller.
         One message carries a complete, self-consistent solution for a single GNSS epoch.
+        One message per receiver solution: a solution is never repeated and never sent again later.
+        time_usec is the receiver's UTC time of the solution (not the time of sending) and increases with every solution.
+        Shared by the satellite board (primary GPS) and the robot (RTK).
         Direction: GPS-RTK module -> flight controller.</description>
       <field type="uint64_t" name="time_usec" units="us">UTC time since the UNIX epoch (1970-01-01 00:00:00 UTC) of this solution.
         Valid only if ADUM_GPS_PVT_FLAGS_TIME_VALID is set, otherwise 0.</field>
@@ -77,6 +80,11 @@
            1 TIME_VALID          time_usec is valid.
            2 DIFF_CORRECTIONS    differential (RTK) corrections applied.
            4 HEADING_VALID       heading_motion is valid.</field>
+      <extensions/>
+      <field type="uint16_t" name="corr_age" units="ds">Age of the differential corrections used in this solution, in tenths of a second,
+        rounded up (minimum 1). 0 = not available (no corrections, or unknown; also what a sender without this field reads as).
+        If the receiver reports only a range (u-blox NAV-PVT flags3.lastCorrectionAge), send the upper bound
+        of the range (1-2 s is sent as 20); for the open range ">= 120 s" send 1200.</field>
     </message>
     <message id="13001" name="ADUM_MAGNETOMETER">
       <description>Magnetometer measurement from a sensor to the flight controller.

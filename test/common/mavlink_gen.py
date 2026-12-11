@@ -21,7 +21,7 @@ MSG_ADUM_AUX_CHANNELS = 13002
 # msgid -> CRC_EXTRA (adum.xml / generated headers)
 CRC_EXTRA = {MSG_HEARTBEAT: 50, MSG_SYS_STATUS: 124, MSG_STATUSTEXT: 83, MSG_ADUM_GPS_PVT: 116, MSG_ADUM_MAGNETOMETER: 12, MSG_ADUM_AUX_CHANNELS: 190}
 # msgid -> full payload length
-PAYLOAD_LEN = {MSG_HEARTBEAT: 9, MSG_SYS_STATUS: 43, MSG_STATUSTEXT: 54, MSG_ADUM_GPS_PVT: 57, MSG_ADUM_MAGNETOMETER: 11, MSG_ADUM_AUX_CHANNELS: 23}
+PAYLOAD_LEN = {MSG_HEARTBEAT: 9, MSG_SYS_STATUS: 43, MSG_STATUSTEXT: 54, MSG_ADUM_GPS_PVT: 59, MSG_ADUM_MAGNETOMETER: 11, MSG_ADUM_AUX_CHANNELS: 23}
 
 MAV_MODE_FLAG_SAFETY_ARMED = 0x80
 MAV_TYPE_GENERIC = 0
@@ -157,8 +157,8 @@ def decode_sys_status(payload):
 
 def decode_gps_pvt(payload):
     names = ("time_usec", "lat", "lon", "alt_msl", "alt_ellipsoid", "vel_n", "vel_e", "vel_d", "heading_motion",
-             "h_acc", "v_acc", "s_acc", "pdop", "fix_type", "satellites_visible", "flags")
-    return dict(zip(names, struct.unpack("<Q4i4i3IHBBB".replace("4i4i", "8i"), payload)))
+             "h_acc", "v_acc", "s_acc", "pdop", "fix_type", "satellites_visible", "flags", "corr_age")
+    return dict(zip(names, struct.unpack("<Q8i3IHBBBH", payload)))
 
 
 if __name__ == "__main__":

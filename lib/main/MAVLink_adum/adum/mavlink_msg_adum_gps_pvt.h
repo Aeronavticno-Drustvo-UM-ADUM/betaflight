@@ -3,7 +3,7 @@
 
 #define MAVLINK_MSG_ID_ADUM_GPS_PVT 13000
 
-
+MAVPACKED(
 typedef struct __mavlink_adum_gps_pvt_t {
  uint64_t time_usec;           // [us] UTC time since the UNIX epoch (1970-01-01 00:00:00 UTC) of this solution.
                                // Valid only if ADUM_GPS_PVT_FLAGS_TIME_VALID is set, otherwise 0.
@@ -44,11 +44,15 @@ typedef struct __mavlink_adum_gps_pvt_t {
                                //    1 TIME_VALID          time_usec is valid.
                                //    2 DIFF_CORRECTIONS    differential (RTK) corrections applied.
                                //    4 HEADING_VALID       heading_motion is valid.
-} mavlink_adum_gps_pvt_t;
+ uint16_t corr_age;            // [ds] Age of the differential corrections used in this solution, in tenths of a second,
+                               // rounded up (minimum 1). 0 = not available (no corrections, or unknown; also what a sender without this field reads as).
+                               // If the receiver reports only a range (u-blox NAV-PVT flags3.lastCorrectionAge), send the upper bound
+                               // of the range (1-2 s is sent as 20); for the open range ">= 120 s" send 1200.
+}) mavlink_adum_gps_pvt_t;
 
-#define MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN 57
+#define MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN 59
 #define MAVLINK_MSG_ID_ADUM_GPS_PVT_MIN_LEN 57
-#define MAVLINK_MSG_ID_13000_LEN 57
+#define MAVLINK_MSG_ID_13000_LEN 59
 #define MAVLINK_MSG_ID_13000_MIN_LEN 57
 
 #define MAVLINK_MSG_ID_ADUM_GPS_PVT_CRC 116
@@ -60,7 +64,7 @@ typedef struct __mavlink_adum_gps_pvt_t {
 #define MAVLINK_MESSAGE_INFO_ADUM_GPS_PVT { \
     13000, \
     "ADUM_GPS_PVT", \
-    16, \
+    17, \
     {  { "time_usec", NULL, MAVLINK_TYPE_UINT64_T, 0, 0, offsetof(mavlink_adum_gps_pvt_t, time_usec) }, \
          { "lat", NULL, MAVLINK_TYPE_INT32_T, 0, 8, offsetof(mavlink_adum_gps_pvt_t, lat) }, \
          { "lon", NULL, MAVLINK_TYPE_INT32_T, 0, 12, offsetof(mavlink_adum_gps_pvt_t, lon) }, \
@@ -77,12 +81,13 @@ typedef struct __mavlink_adum_gps_pvt_t {
          { "fix_type", NULL, MAVLINK_TYPE_UINT8_T, 0, 54, offsetof(mavlink_adum_gps_pvt_t, fix_type) }, \
          { "satellites_visible", NULL, MAVLINK_TYPE_UINT8_T, 0, 55, offsetof(mavlink_adum_gps_pvt_t, satellites_visible) }, \
          { "flags", NULL, MAVLINK_TYPE_UINT8_T, 0, 56, offsetof(mavlink_adum_gps_pvt_t, flags) }, \
+         { "corr_age", NULL, MAVLINK_TYPE_UINT16_T, 0, 57, offsetof(mavlink_adum_gps_pvt_t, corr_age) }, \
          } \
 }
 #else
 #define MAVLINK_MESSAGE_INFO_ADUM_GPS_PVT { \
     "ADUM_GPS_PVT", \
-    16, \
+    17, \
     {  { "time_usec", NULL, MAVLINK_TYPE_UINT64_T, 0, 0, offsetof(mavlink_adum_gps_pvt_t, time_usec) }, \
          { "lat", NULL, MAVLINK_TYPE_INT32_T, 0, 8, offsetof(mavlink_adum_gps_pvt_t, lat) }, \
          { "lon", NULL, MAVLINK_TYPE_INT32_T, 0, 12, offsetof(mavlink_adum_gps_pvt_t, lon) }, \
@@ -99,6 +104,7 @@ typedef struct __mavlink_adum_gps_pvt_t {
          { "fix_type", NULL, MAVLINK_TYPE_UINT8_T, 0, 54, offsetof(mavlink_adum_gps_pvt_t, fix_type) }, \
          { "satellites_visible", NULL, MAVLINK_TYPE_UINT8_T, 0, 55, offsetof(mavlink_adum_gps_pvt_t, satellites_visible) }, \
          { "flags", NULL, MAVLINK_TYPE_UINT8_T, 0, 56, offsetof(mavlink_adum_gps_pvt_t, flags) }, \
+         { "corr_age", NULL, MAVLINK_TYPE_UINT16_T, 0, 57, offsetof(mavlink_adum_gps_pvt_t, corr_age) }, \
          } \
 }
 #endif
@@ -148,10 +154,14 @@ typedef struct __mavlink_adum_gps_pvt_t {
  *       1 TIME_VALID          time_usec is valid.
  *       2 DIFF_CORRECTIONS    differential (RTK) corrections applied.
  *       4 HEADING_VALID       heading_motion is valid.
+ * @param corr_age [ds] Age of the differential corrections used in this solution, in tenths of a second,
+ *   rounded up (minimum 1). 0 = not available (no corrections, or unknown; also what a sender without this field reads as).
+ *   If the receiver reports only a range (u-blox NAV-PVT flags3.lastCorrectionAge), send the upper bound
+ *   of the range (1-2 s is sent as 20); for the open range ">= 120 s" send 1200.
  * @return length of the message in bytes (excluding serial stream start sign)
  */
 static inline uint16_t mavlink_msg_adum_gps_pvt_pack(uint8_t system_id, uint8_t component_id, mavlink_message_t* msg,
-                               uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags)
+                               uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags, uint16_t corr_age)
 {
 #if MAVLINK_NEED_BYTE_SWAP || !MAVLINK_ALIGNED_FIELDS
     char buf[MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN];
@@ -171,6 +181,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack(uint8_t system_id, uint8_t 
     _mav_put_uint8_t(buf, 54, fix_type);
     _mav_put_uint8_t(buf, 55, satellites_visible);
     _mav_put_uint8_t(buf, 56, flags);
+    _mav_put_uint16_t(buf, 57, corr_age);
 
         memcpy(_MAV_PAYLOAD_NON_CONST(msg), buf, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN);
 #else
@@ -191,6 +202,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack(uint8_t system_id, uint8_t 
     packet.fix_type = fix_type;
     packet.satellites_visible = satellites_visible;
     packet.flags = flags;
+    packet.corr_age = corr_age;
 
         memcpy(_MAV_PAYLOAD_NON_CONST(msg), &packet, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN);
 #endif
@@ -245,10 +257,14 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack(uint8_t system_id, uint8_t 
  *       1 TIME_VALID          time_usec is valid.
  *       2 DIFF_CORRECTIONS    differential (RTK) corrections applied.
  *       4 HEADING_VALID       heading_motion is valid.
+ * @param corr_age [ds] Age of the differential corrections used in this solution, in tenths of a second,
+ *   rounded up (minimum 1). 0 = not available (no corrections, or unknown; also what a sender without this field reads as).
+ *   If the receiver reports only a range (u-blox NAV-PVT flags3.lastCorrectionAge), send the upper bound
+ *   of the range (1-2 s is sent as 20); for the open range ">= 120 s" send 1200.
  * @return length of the message in bytes (excluding serial stream start sign)
  */
 static inline uint16_t mavlink_msg_adum_gps_pvt_pack_status(uint8_t system_id, uint8_t component_id, mavlink_status_t *_status, mavlink_message_t* msg,
-                               uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags)
+                               uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags, uint16_t corr_age)
 {
 #if MAVLINK_NEED_BYTE_SWAP || !MAVLINK_ALIGNED_FIELDS
     char buf[MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN];
@@ -268,6 +284,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack_status(uint8_t system_id, u
     _mav_put_uint8_t(buf, 54, fix_type);
     _mav_put_uint8_t(buf, 55, satellites_visible);
     _mav_put_uint8_t(buf, 56, flags);
+    _mav_put_uint16_t(buf, 57, corr_age);
 
         memcpy(_MAV_PAYLOAD_NON_CONST(msg), buf, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN);
 #else
@@ -288,6 +305,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack_status(uint8_t system_id, u
     packet.fix_type = fix_type;
     packet.satellites_visible = satellites_visible;
     packet.flags = flags;
+    packet.corr_age = corr_age;
 
         memcpy(_MAV_PAYLOAD_NON_CONST(msg), &packet, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN);
 #endif
@@ -345,11 +363,15 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack_status(uint8_t system_id, u
  *       1 TIME_VALID          time_usec is valid.
  *       2 DIFF_CORRECTIONS    differential (RTK) corrections applied.
  *       4 HEADING_VALID       heading_motion is valid.
+ * @param corr_age [ds] Age of the differential corrections used in this solution, in tenths of a second,
+ *   rounded up (minimum 1). 0 = not available (no corrections, or unknown; also what a sender without this field reads as).
+ *   If the receiver reports only a range (u-blox NAV-PVT flags3.lastCorrectionAge), send the upper bound
+ *   of the range (1-2 s is sent as 20); for the open range ">= 120 s" send 1200.
  * @return length of the message in bytes (excluding serial stream start sign)
  */
 static inline uint16_t mavlink_msg_adum_gps_pvt_pack_chan(uint8_t system_id, uint8_t component_id, uint8_t chan,
                                mavlink_message_t* msg,
-                                   uint64_t time_usec,int32_t lat,int32_t lon,int32_t alt_msl,int32_t alt_ellipsoid,int32_t vel_n,int32_t vel_e,int32_t vel_d,int32_t heading_motion,uint32_t h_acc,uint32_t v_acc,uint32_t s_acc,uint16_t pdop,uint8_t fix_type,uint8_t satellites_visible,uint8_t flags)
+                                   uint64_t time_usec,int32_t lat,int32_t lon,int32_t alt_msl,int32_t alt_ellipsoid,int32_t vel_n,int32_t vel_e,int32_t vel_d,int32_t heading_motion,uint32_t h_acc,uint32_t v_acc,uint32_t s_acc,uint16_t pdop,uint8_t fix_type,uint8_t satellites_visible,uint8_t flags,uint16_t corr_age)
 {
 #if MAVLINK_NEED_BYTE_SWAP || !MAVLINK_ALIGNED_FIELDS
     char buf[MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN];
@@ -369,6 +391,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack_chan(uint8_t system_id, uin
     _mav_put_uint8_t(buf, 54, fix_type);
     _mav_put_uint8_t(buf, 55, satellites_visible);
     _mav_put_uint8_t(buf, 56, flags);
+    _mav_put_uint16_t(buf, 57, corr_age);
 
         memcpy(_MAV_PAYLOAD_NON_CONST(msg), buf, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN);
 #else
@@ -389,6 +412,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack_chan(uint8_t system_id, uin
     packet.fix_type = fix_type;
     packet.satellites_visible = satellites_visible;
     packet.flags = flags;
+    packet.corr_age = corr_age;
 
         memcpy(_MAV_PAYLOAD_NON_CONST(msg), &packet, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN);
 #endif
@@ -407,7 +431,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_pack_chan(uint8_t system_id, uin
  */
 static inline uint16_t mavlink_msg_adum_gps_pvt_encode(uint8_t system_id, uint8_t component_id, mavlink_message_t* msg, const mavlink_adum_gps_pvt_t* adum_gps_pvt)
 {
-    return mavlink_msg_adum_gps_pvt_pack(system_id, component_id, msg, adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags);
+    return mavlink_msg_adum_gps_pvt_pack(system_id, component_id, msg, adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags, adum_gps_pvt->corr_age);
 }
 
 /**
@@ -421,7 +445,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_encode(uint8_t system_id, uint8_
  */
 static inline uint16_t mavlink_msg_adum_gps_pvt_encode_chan(uint8_t system_id, uint8_t component_id, uint8_t chan, mavlink_message_t* msg, const mavlink_adum_gps_pvt_t* adum_gps_pvt)
 {
-    return mavlink_msg_adum_gps_pvt_pack_chan(system_id, component_id, chan, msg, adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags);
+    return mavlink_msg_adum_gps_pvt_pack_chan(system_id, component_id, chan, msg, adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags, adum_gps_pvt->corr_age);
 }
 
 /**
@@ -435,7 +459,7 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_encode_chan(uint8_t system_id, u
  */
 static inline uint16_t mavlink_msg_adum_gps_pvt_encode_status(uint8_t system_id, uint8_t component_id, mavlink_status_t* _status, mavlink_message_t* msg, const mavlink_adum_gps_pvt_t* adum_gps_pvt)
 {
-    return mavlink_msg_adum_gps_pvt_pack_status(system_id, component_id, _status, msg,  adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags);
+    return mavlink_msg_adum_gps_pvt_pack_status(system_id, component_id, _status, msg,  adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags, adum_gps_pvt->corr_age);
 }
 
 /**
@@ -481,10 +505,14 @@ static inline uint16_t mavlink_msg_adum_gps_pvt_encode_status(uint8_t system_id,
  *       1 TIME_VALID          time_usec is valid.
  *       2 DIFF_CORRECTIONS    differential (RTK) corrections applied.
  *       4 HEADING_VALID       heading_motion is valid.
+ * @param corr_age [ds] Age of the differential corrections used in this solution, in tenths of a second,
+ *   rounded up (minimum 1). 0 = not available (no corrections, or unknown; also what a sender without this field reads as).
+ *   If the receiver reports only a range (u-blox NAV-PVT flags3.lastCorrectionAge), send the upper bound
+ *   of the range (1-2 s is sent as 20); for the open range ">= 120 s" send 1200.
  */
 #ifdef MAVLINK_USE_CONVENIENCE_FUNCTIONS
 
-static inline void mavlink_msg_adum_gps_pvt_send(mavlink_channel_t chan, uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags)
+static inline void mavlink_msg_adum_gps_pvt_send(mavlink_channel_t chan, uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags, uint16_t corr_age)
 {
 #if MAVLINK_NEED_BYTE_SWAP || !MAVLINK_ALIGNED_FIELDS
     char buf[MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN];
@@ -504,6 +532,7 @@ static inline void mavlink_msg_adum_gps_pvt_send(mavlink_channel_t chan, uint64_
     _mav_put_uint8_t(buf, 54, fix_type);
     _mav_put_uint8_t(buf, 55, satellites_visible);
     _mav_put_uint8_t(buf, 56, flags);
+    _mav_put_uint16_t(buf, 57, corr_age);
 
     _mav_finalize_message_chan_send(chan, MAVLINK_MSG_ID_ADUM_GPS_PVT, buf, MAVLINK_MSG_ID_ADUM_GPS_PVT_MIN_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_CRC);
 #else
@@ -524,6 +553,7 @@ static inline void mavlink_msg_adum_gps_pvt_send(mavlink_channel_t chan, uint64_
     packet.fix_type = fix_type;
     packet.satellites_visible = satellites_visible;
     packet.flags = flags;
+    packet.corr_age = corr_age;
 
     _mav_finalize_message_chan_send(chan, MAVLINK_MSG_ID_ADUM_GPS_PVT, (const char *)&packet, MAVLINK_MSG_ID_ADUM_GPS_PVT_MIN_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_CRC);
 #endif
@@ -537,7 +567,7 @@ static inline void mavlink_msg_adum_gps_pvt_send(mavlink_channel_t chan, uint64_
 static inline void mavlink_msg_adum_gps_pvt_send_struct(mavlink_channel_t chan, const mavlink_adum_gps_pvt_t* adum_gps_pvt)
 {
 #if MAVLINK_NEED_BYTE_SWAP || !MAVLINK_ALIGNED_FIELDS
-    mavlink_msg_adum_gps_pvt_send(chan, adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags);
+    mavlink_msg_adum_gps_pvt_send(chan, adum_gps_pvt->time_usec, adum_gps_pvt->lat, adum_gps_pvt->lon, adum_gps_pvt->alt_msl, adum_gps_pvt->alt_ellipsoid, adum_gps_pvt->vel_n, adum_gps_pvt->vel_e, adum_gps_pvt->vel_d, adum_gps_pvt->heading_motion, adum_gps_pvt->h_acc, adum_gps_pvt->v_acc, adum_gps_pvt->s_acc, adum_gps_pvt->pdop, adum_gps_pvt->fix_type, adum_gps_pvt->satellites_visible, adum_gps_pvt->flags, adum_gps_pvt->corr_age);
 #else
     _mav_finalize_message_chan_send(chan, MAVLINK_MSG_ID_ADUM_GPS_PVT, (const char *)adum_gps_pvt, MAVLINK_MSG_ID_ADUM_GPS_PVT_MIN_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_CRC);
 #endif
@@ -551,7 +581,7 @@ static inline void mavlink_msg_adum_gps_pvt_send_struct(mavlink_channel_t chan, 
   is usually the receive buffer for the channel, and allows a reply to an
   incoming message with minimum stack space usage.
  */
-static inline void mavlink_msg_adum_gps_pvt_send_buf(mavlink_message_t *msgbuf, mavlink_channel_t chan,  uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags)
+static inline void mavlink_msg_adum_gps_pvt_send_buf(mavlink_message_t *msgbuf, mavlink_channel_t chan,  uint64_t time_usec, int32_t lat, int32_t lon, int32_t alt_msl, int32_t alt_ellipsoid, int32_t vel_n, int32_t vel_e, int32_t vel_d, int32_t heading_motion, uint32_t h_acc, uint32_t v_acc, uint32_t s_acc, uint16_t pdop, uint8_t fix_type, uint8_t satellites_visible, uint8_t flags, uint16_t corr_age)
 {
 #if MAVLINK_NEED_BYTE_SWAP || !MAVLINK_ALIGNED_FIELDS
     char *buf = (char *)msgbuf;
@@ -571,6 +601,7 @@ static inline void mavlink_msg_adum_gps_pvt_send_buf(mavlink_message_t *msgbuf, 
     _mav_put_uint8_t(buf, 54, fix_type);
     _mav_put_uint8_t(buf, 55, satellites_visible);
     _mav_put_uint8_t(buf, 56, flags);
+    _mav_put_uint16_t(buf, 57, corr_age);
 
     _mav_finalize_message_chan_send(chan, MAVLINK_MSG_ID_ADUM_GPS_PVT, buf, MAVLINK_MSG_ID_ADUM_GPS_PVT_MIN_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_CRC);
 #else
@@ -591,6 +622,7 @@ static inline void mavlink_msg_adum_gps_pvt_send_buf(mavlink_message_t *msgbuf, 
     packet->fix_type = fix_type;
     packet->satellites_visible = satellites_visible;
     packet->flags = flags;
+    packet->corr_age = corr_age;
 
     _mav_finalize_message_chan_send(chan, MAVLINK_MSG_ID_ADUM_GPS_PVT, (const char *)packet, MAVLINK_MSG_ID_ADUM_GPS_PVT_MIN_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN, MAVLINK_MSG_ID_ADUM_GPS_PVT_CRC);
 #endif
@@ -786,6 +818,19 @@ static inline uint8_t mavlink_msg_adum_gps_pvt_get_flags(const mavlink_message_t
 }
 
 /**
+ * @brief Get field corr_age from adum_gps_pvt message
+ *
+ * @return [ds] Age of the differential corrections used in this solution, in tenths of a second,
+ *   rounded up (minimum 1). 0 = not available (no corrections, or unknown; also what a sender without this field reads as).
+ *   If the receiver reports only a range (u-blox NAV-PVT flags3.lastCorrectionAge), send the upper bound
+ *   of the range (1-2 s is sent as 20); for the open range ">= 120 s" send 1200.
+ */
+static inline uint16_t mavlink_msg_adum_gps_pvt_get_corr_age(const mavlink_message_t* msg)
+{
+    return _MAV_RETURN_uint16_t(msg,  57);
+}
+
+/**
  * @brief Decode a adum_gps_pvt message into a struct
  *
  * @param msg The message to decode
@@ -810,6 +855,7 @@ static inline void mavlink_msg_adum_gps_pvt_decode(const mavlink_message_t* msg,
     adum_gps_pvt->fix_type = mavlink_msg_adum_gps_pvt_get_fix_type(msg);
     adum_gps_pvt->satellites_visible = mavlink_msg_adum_gps_pvt_get_satellites_visible(msg);
     adum_gps_pvt->flags = mavlink_msg_adum_gps_pvt_get_flags(msg);
+    adum_gps_pvt->corr_age = mavlink_msg_adum_gps_pvt_get_corr_age(msg);
 #else
         uint8_t len = msg->len < MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN? msg->len : MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN;
         memset(adum_gps_pvt, 0, MAVLINK_MSG_ID_ADUM_GPS_PVT_LEN);

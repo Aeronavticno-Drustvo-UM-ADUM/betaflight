@@ -37,7 +37,7 @@ static void mavlink_test_adum_gps_pvt(uint8_t system_id, uint8_t component_id, m
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
         uint16_t i;
     mavlink_adum_gps_pvt_t packet_in = {
-        93372036854775807ULL,963497880,963498088,963498296,963498504,963498712,963498920,963499128,963499336,963499544,963499752,963499960,19939,39,106,173
+        93372036854775807ULL,963497880,963498088,963498296,963498504,963498712,963498920,963499128,963499336,963499544,963499752,963499960,19939,39,106,173,20199
     };
     mavlink_adum_gps_pvt_t packet1, packet2;
         memset(&packet1, 0, sizeof(packet1));
@@ -57,8 +57,9 @@ static void mavlink_test_adum_gps_pvt(uint8_t system_id, uint8_t component_id, m
         packet1.fix_type = packet_in.fix_type;
         packet1.satellites_visible = packet_in.satellites_visible;
         packet1.flags = packet_in.flags;
-
-
+        packet1.corr_age = packet_in.corr_age;
+        
+        
 #ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
         if (status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) {
            // cope with extensions
@@ -71,12 +72,12 @@ static void mavlink_test_adum_gps_pvt(uint8_t system_id, uint8_t component_id, m
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_adum_gps_pvt_pack(system_id, component_id, &msg , packet1.time_usec , packet1.lat , packet1.lon , packet1.alt_msl , packet1.alt_ellipsoid , packet1.vel_n , packet1.vel_e , packet1.vel_d , packet1.heading_motion , packet1.h_acc , packet1.v_acc , packet1.s_acc , packet1.pdop , packet1.fix_type , packet1.satellites_visible , packet1.flags );
+    mavlink_msg_adum_gps_pvt_pack(system_id, component_id, &msg , packet1.time_usec , packet1.lat , packet1.lon , packet1.alt_msl , packet1.alt_ellipsoid , packet1.vel_n , packet1.vel_e , packet1.vel_d , packet1.heading_motion , packet1.h_acc , packet1.v_acc , packet1.s_acc , packet1.pdop , packet1.fix_type , packet1.satellites_visible , packet1.flags , packet1.corr_age );
     mavlink_msg_adum_gps_pvt_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_adum_gps_pvt_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_usec , packet1.lat , packet1.lon , packet1.alt_msl , packet1.alt_ellipsoid , packet1.vel_n , packet1.vel_e , packet1.vel_d , packet1.heading_motion , packet1.h_acc , packet1.v_acc , packet1.s_acc , packet1.pdop , packet1.fix_type , packet1.satellites_visible , packet1.flags );
+    mavlink_msg_adum_gps_pvt_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_usec , packet1.lat , packet1.lon , packet1.alt_msl , packet1.alt_ellipsoid , packet1.vel_n , packet1.vel_e , packet1.vel_d , packet1.heading_motion , packet1.h_acc , packet1.v_acc , packet1.s_acc , packet1.pdop , packet1.fix_type , packet1.satellites_visible , packet1.flags , packet1.corr_age );
     mavlink_msg_adum_gps_pvt_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
@@ -87,9 +88,9 @@ static void mavlink_test_adum_gps_pvt(uint8_t system_id, uint8_t component_id, m
         }
     mavlink_msg_adum_gps_pvt_decode(last_msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
-
+        
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_adum_gps_pvt_send(MAVLINK_COMM_1 , packet1.time_usec , packet1.lat , packet1.lon , packet1.alt_msl , packet1.alt_ellipsoid , packet1.vel_n , packet1.vel_e , packet1.vel_d , packet1.heading_motion , packet1.h_acc , packet1.v_acc , packet1.s_acc , packet1.pdop , packet1.fix_type , packet1.satellites_visible , packet1.flags );
+    mavlink_msg_adum_gps_pvt_send(MAVLINK_COMM_1 , packet1.time_usec , packet1.lat , packet1.lon , packet1.alt_msl , packet1.alt_ellipsoid , packet1.vel_n , packet1.vel_e , packet1.vel_d , packet1.heading_motion , packet1.h_acc , packet1.v_acc , packet1.s_acc , packet1.pdop , packet1.fix_type , packet1.satellites_visible , packet1.flags , packet1.corr_age );
     mavlink_msg_adum_gps_pvt_decode(last_msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
@@ -120,8 +121,8 @@ static void mavlink_test_adum_magnetometer(uint8_t system_id, uint8_t component_
         packet1.mag_y = packet_in.mag_y;
         packet1.mag_z = packet_in.mag_z;
         packet1.instance = packet_in.instance;
-
-
+        
+        
 #ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
         if (status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) {
            // cope with extensions
@@ -150,7 +151,7 @@ static void mavlink_test_adum_magnetometer(uint8_t system_id, uint8_t component_
         }
     mavlink_msg_adum_magnetometer_decode(last_msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
-
+        
         memset(&packet2, 0, sizeof(packet2));
     mavlink_msg_adum_magnetometer_send(MAVLINK_COMM_1 , packet1.instance , packet1.time_ms , packet1.mag_x , packet1.mag_y , packet1.mag_z );
     mavlink_msg_adum_magnetometer_decode(last_msg, &packet2);
@@ -179,10 +180,10 @@ static void mavlink_test_adum_aux_channels(uint8_t system_id, uint8_t component_
     mavlink_adum_aux_channels_t packet1, packet2;
         memset(&packet1, 0, sizeof(packet1));
         packet1.arming_status = packet_in.arming_status;
-
+        
         mav_array_memcpy(packet1.motor, packet_in.motor, sizeof(uint16_t)*3);
         mav_array_memcpy(packet1.servo, packet_in.servo, sizeof(uint16_t)*8);
-
+        
 #ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
         if (status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) {
            // cope with extensions
@@ -211,7 +212,7 @@ static void mavlink_test_adum_aux_channels(uint8_t system_id, uint8_t component_
         }
     mavlink_msg_adum_aux_channels_decode(last_msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
-
+        
         memset(&packet2, 0, sizeof(packet2));
     mavlink_msg_adum_aux_channels_send(MAVLINK_COMM_1 , packet1.arming_status , packet1.motor , packet1.servo );
     mavlink_msg_adum_aux_channels_decode(last_msg, &packet2);

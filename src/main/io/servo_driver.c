@@ -527,7 +527,8 @@ static void servoDriverSendGpsPvt(const gpsPvt_t *pvt)
     mavlink_message_t msg;
     mavlink_msg_adum_gps_pvt_pack(SERVO_DRIVER_MAVLINK_SYSID, SERVO_DRIVER_MAVLINK_COMPID, &msg,
         timeUsec, pvt->lat, pvt->lon, pvt->hMSL, pvt->height, pvt->velN, pvt->velE, pvt->velD, pvt->headMot,
-        pvt->hAcc, pvt->vAcc, pvt->sAcc, pvt->pDOP ? pvt->pDOP : UINT16_MAX, fixType, pvt->numSV, flags);
+        pvt->hAcc, pvt->vAcc, pvt->sAcc, pvt->pDOP ? pvt->pDOP : UINT16_MAX, fixType, pvt->numSV, flags,
+        0);     // corr_age: 0 = not available
     servoDriverSend(&msg);
 }
 

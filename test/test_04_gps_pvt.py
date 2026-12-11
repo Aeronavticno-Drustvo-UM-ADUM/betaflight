@@ -51,7 +51,7 @@ def s1_gps_pvt(fx):
               and got["alt_msl"] == 430000 and got["alt_ellipsoid"] == 477000
               and (got["vel_n"], got["vel_e"], got["vel_d"]) == (1000, -2000, 300)
               and got["h_acc"] == 2500 and got["v_acc"] == 3100 and got["s_acc"] == 450
-              and got["heading_motion"] == 12345678 and got["pdop"] == want.get("pdop", 123)
+              and got["heading_motion"] == 12345678 and got["corr_age"] == 0 and got["pdop"] == want.get("pdop", 123)
               and got["time_usec"] == want.get("time", expected_unix_usec(2026, 10, 26, 14, 30, 15, 500000000)))
         check("%s -> fix_type %d, flags %d" % (name, want["fix_type"], want["flags_out"]), ok, str(got))
 

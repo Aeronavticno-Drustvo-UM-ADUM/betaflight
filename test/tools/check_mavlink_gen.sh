@@ -15,8 +15,8 @@ from mavlink_gen import *
 g = MavlinkGenerator()
 print("hb:" + g.heartbeat(True).hex())
 print("aux:" + g.aux_channels(True, [1500, 1600, 1700], [1100, 1200, 1300, 1400, 1500, None, None, None]).hex())
-pvt = struct.pack("<Q8i3IHBBB", 1700000000123456, 473977000, 85432100, 430000, 477000, 1000, -2000, 300,
-                  12345678, 2500, 3100, 450, 123, 6, 17, 7)
+pvt = struct.pack("<Q8i3IHBBBH", 1700000000123456, 473977000, 85432100, 430000, 477000, 1000, -2000, 300,
+                  12345678, 2500, 3100, 450, 123, 6, 17, 7, 20)
 print("pvt:" + g._frame(MSG_ADUM_GPS_PVT, pvt).hex())
 print("txt:" + g.statustext(4, "ARM REJECTED: LINK_NOT_READY").hex())
 print("sys:" + g.sys_status(1234, 56, 7, 8).hex())
