@@ -552,7 +552,8 @@ static int16_t servoDriverMagToMilliGauss(float value, float lsbPerGauss)
     return (int16_t)lrintf(constrainf(milliGauss, INT16_MIN, INT16_MAX));
 }
 
-// ADUM_MAGNETOMETER: aligned field (X front, Y right, Z down; calibration offsets are zero) in milligauss
+// ADUM_MAGNETOMETER: field in the compass chip's own axes (no MAG_*_ALIGN, mag_alignment default), in milligauss;
+// calibration offsets are zero. INAV maps the axes to the airframe with align_mag.
 static void servoDriverSendMagnetometer(uint32_t sampleTimeMs)
 {
     const float lsbPerGauss = servoDriverMagLsbPerGauss();
