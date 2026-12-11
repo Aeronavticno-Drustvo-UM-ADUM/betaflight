@@ -107,8 +107,8 @@ uint8_t GPS_svinfo_cno[GPS_SV_MAXSATS_M8N];
 // How many entries in gpsInitData array below
 #define GPS_INIT_ENTRIES (GPS_BAUDRATE_MAX + 1)
 #define GPS_BAUDRATE_CHANGE_DELAY (200)
-// Timeout for waiting ACK/NAK in GPS task cycles (0.25s at 100Hz)
-#define UBLOX_ACK_TIMEOUT_MAX_COUNT (25)
+// Timeout for waiting ACK/NAK in milliseconds (independent of the GPS task rate)
+#define UBLOX_ACK_TIMEOUT_MS (250)
 
 static serialPort_t *gpsPort;
 
@@ -494,7 +494,7 @@ static void ubloxSendMessage(const uint8_t *data, uint8_t len)
 
     // Save state for ACK waiting
     gpsData.ackWaitingMsgId = data[3]; //save message id for ACK
-    gpsData.ackTimeoutCounter = 0;
+    gpsData.ackStartMs = millis();
     gpsData.ackState = UBLOX_ACK_WAITING;
 }
 
@@ -865,7 +865,7 @@ void gpsInitUblox(void)
                 case UBLOX_ACK_IDLE:
                     break;
                 case UBLOX_ACK_WAITING:
-                    if ((++gpsData.ackTimeoutCounter) == UBLOX_ACK_TIMEOUT_MAX_COUNT) {
+                    if (cmp32(millis(), gpsData.ackStartMs) >= UBLOX_ACK_TIMEOUT_MS) {
                         if (!gpsData.ubloxVersionKnown) {
                             // no MON-VER reply: poll again, after the last poll assume an older module (legacy configuration)
                             if (++monVerPolls >= UBLOX_MON_VER_MAX_POLLS) {

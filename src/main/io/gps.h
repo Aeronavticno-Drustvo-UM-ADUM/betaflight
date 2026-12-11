@@ -153,7 +153,7 @@ typedef struct gpsData_s {
     uint8_t baudrateIndex;          // index into auto-detecting or current baudrate
 
     uint8_t ackWaitingMsgId;        // Message id when waiting for ACK
-    uint8_t ackTimeoutCounter;      // Ack timeout counter
+    uint32_t ackStartMs;            // millis() when the ACK wait started
     ubloxAckState_e ackState;
     bool ubloxUsePVT;
     bool ubloxUseSAT;
