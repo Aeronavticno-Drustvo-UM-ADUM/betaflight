@@ -117,6 +117,8 @@ static uint8_t magInit = 0;
 #ifdef USE_SERVO_DRIVER
 static bool magNewSample;           // a sample completed since the last compassGetNewSample()
 static uint32_t magSampleTimeMs;    // millis() of that sample
+static bool magTransferPending;     // read() returned false: an I2C transfer may be running
+static bool magDiscardNextSample;   // an I2C error hit the current sample: do not use or send it
 #endif
 
 void compassPreInit(void)
@@ -356,11 +358,35 @@ bool compassIsCalibrationComplete(void)
 
 uint32_t compassUpdate(timeUs_t currentTimeUs)
 {
+#ifdef USE_SERVO_DRIVER
+    // ADUM: a sample whose I2C transfers had an error is discarded, never converted from the old buffer (TODO Z)
+    bool busError = false;
+    if (busBusy(&magDev.dev, &busError)) {
+        schedulerIgnoreTaskExecRate();
+        return 1000; // Wait 1ms between states
+    }
+    if (magTransferPending && busError) {           // judge each finished transfer once
+        magDiscardNextSample = true;
+    }
+
+    const bool sampleReady = magDev.read(&magDev, magADCRaw);
+    magTransferPending = !sampleReady;
+    if (!sampleReady) {
+        schedulerIgnoreTaskExecRate();
+        return 1000; // Wait 1ms between states
+    }
+    if (magDiscardNextSample) {
+        magDiscardNextSample = false;
+        schedulerIgnoreTaskExecRate();
+        return 1000;
+    }
+#else
     if (busBusy(&magDev.dev, NULL) || !magDev.read(&magDev, magADCRaw)) {
         // No action was taken as the read has not completed
         schedulerIgnoreTaskExecRate();
         return 1000; // Wait 1ms between states
     }
+#endif
 
     for (int axis = 0; axis < XYZ_AXIS_COUNT; axis++) {
         mag.magADC[axis] = magADCRaw[axis];

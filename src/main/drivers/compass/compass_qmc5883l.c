@@ -68,6 +68,7 @@
 
 #define QMC5883L_REG_DATA_OUTPUT_X 0x00
 #define QMC5883L_REG_STATUS 0x06
+#define QMC5883L_STATUS_DRDY 0x01
 
 #define QMC5883L_REG_ID 0x0D
 #define QMC5883_ID_VAL 0xFF
@@ -109,7 +110,12 @@ static bool qmc5883lRead(magDev_t *magDev, int16_t *magData)
             return false;
 
         case STATE_WAIT_STATUS:
+#ifdef USE_SERVO_DRIVER
+            // DRDY = bit 0 (QMC5883L datasheet Rev. B, 9.2.2 Table 14); upstream tested DOR (bit 2)
+            if ((status & QMC5883L_STATUS_DRDY) == 0) {
+#else
             if ((status & 0x04) == 0) {
+#endif
                 state = STATE_READ_STATUS;
                 return false;
             }
