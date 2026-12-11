@@ -31,6 +31,7 @@
 #include "drivers/time.h"
 #include "drivers/nvic.h"
 #include "drivers/rcc.h"
+#include "drivers/system.h"
 
 #include "drivers/bus_i2c.h"
 #include "drivers/bus_i2c_impl.h"
@@ -129,6 +130,68 @@ i2cDevice_t i2cDevice[I2CDEV_COUNT];
 
 static volatile uint16_t i2cErrorCount = 0;
 
+#ifdef USE_SERVO_DRIVER
+// ADUM: no I2C lock-up. The waits for START/STOP are bounded and an interrupt storm is cut off.
+// Such a fault aborts the transfer; after I2C_MAX_CONSECUTIVE_FAULTS in a row the I2C device is switched
+// off until reboot (no recovery attempt). Owner decision 2026-12-11.
+
+// START/STOP normally clear within about one bit time (2.5 us at 400 kHz); 50 us = 20x margin
+#define I2C_WAIT_LIMIT_US           50
+// Interrupts per transfer allowed beyond 2 per byte (a transfer needs about bytes + 8)
+#define I2C_ISR_EXTRA_EVENTS        32
+// Faulted transfers in a row before I2C is switched off; a good transfer resets the count
+#define I2C_MAX_CONSECUTIVE_FAULTS  3
+
+static volatile bool i2cFaultLatched[I2CDEV_COUNT];
+static volatile uint8_t i2cConsecutiveFaults[I2CDEV_COUNT];
+static volatile uint16_t i2cIsrEventCount[I2CDEV_COUNT];
+
+// Waits until the given CR1 bits clear, at most I2C_WAIT_LIMIT_US; returns false on timeout
+static bool i2cWaitCr1BitsClear(I2C_TypeDef *I2Cx, uint16_t bits)
+{
+    const uint32_t startCycles = getCycleCounter();
+    const uint32_t limitCycles = clockMicrosToCycles(I2C_WAIT_LIMIT_US);
+
+    while (I2Cx->CR1 & bits) {
+        const uint32_t elapsedCycles = getCycleCounter() - startCycles;    // unsigned: wrap-safe
+        if (elapsedCycles >= limitCycles) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Aborts the transfer after a fault (interrupts off, transfer fails); the third fault in a row
+// switches the I2C device off until reboot (new transfers refused)
+static void i2cHandleFault(I2CDevice device, I2C_TypeDef *I2Cx)
+{
+    I2C_ITConfig(I2Cx, I2C_IT_EVT | I2C_IT_ERR | I2C_IT_BUF, DISABLE);
+    i2cDevice[device].state.error = true;
+    i2cDevice[device].state.busy = 0;
+    i2cErrorCount++;
+
+    if (i2cConsecutiveFaults[device] < I2C_MAX_CONSECUTIVE_FAULTS) {
+        i2cConsecutiveFaults[device]++;
+    }
+    if (i2cConsecutiveFaults[device] >= I2C_MAX_CONSECUTIVE_FAULTS) {
+        i2cFaultLatched[device] = true;
+    }
+}
+
+// Counts ISR entries of the current transfer; returns false (and handles the fault) on an interrupt storm
+static bool i2cCountIsrEvent(I2CDevice device, I2C_TypeDef *I2Cx)
+{
+    const uint16_t eventLimit = (uint16_t)(2U * i2cDevice[device].state.bytes) + I2C_ISR_EXTRA_EVENTS;
+
+    i2cIsrEventCount[device]++;
+    if (i2cIsrEventCount[device] > eventLimit) {
+        i2cHandleFault(device, I2Cx);
+        return false;
+    }
+    return true;
+}
+#endif
+
 void I2C1_ER_IRQHandler(void) {
     i2c_er_handler(I2CDEV_1);
 }
@@ -180,7 +243,17 @@ bool i2cWriteBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len_,
         return false;
     }
 
+#ifdef USE_SERVO_DRIVER
+    if (i2cFaultLatched[device]) {
+        state->error = true;
+        return false;
+    }
+    i2cIsrEventCount[device] = 0;
+#endif
+
+#ifndef USE_SERVO_DRIVER
     timeUs_t timeoutStartUs = microsISR();
+#endif
 
     state->addr = addr_ << 1;
     state->reg = reg_;
@@ -194,11 +267,19 @@ bool i2cWriteBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len_,
 
     if (!(I2Cx->CR2 & I2C_IT_EVT)) {                                    // if we are restarting the driver
         if (!(I2Cx->CR1 & I2C_CR1_START)) {                             // ensure sending a start
+#ifdef USE_SERVO_DRIVER
+            // Bounded like the ISR waits (50 us, not 10 ms)
+            if (!i2cWaitCr1BitsClear(I2Cx, I2C_CR1_STOP)) {
+                i2cHandleFault(device, I2Cx);
+                return false;
+            }
+#else
             while (I2Cx->CR1 & I2C_CR1_STOP) {                          // wait for any stop to finish sending
                 if (cmpTimeUs(microsISR(), timeoutStartUs) >= I2C_TIMEOUT_US) {
                     return i2cHandleHardwareFailure(device);
                 }
             }
+#endif
             I2C_GenerateSTART(I2Cx, ENABLE);                            // send the start for the new job
         }
         I2C_ITConfig(I2Cx, I2C_IT_EVT | I2C_IT_ERR, ENABLE);            // allow the interrupts to fire off again
@@ -252,7 +333,17 @@ bool i2cReadBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len, u
         return false;
     }
 
+#ifdef USE_SERVO_DRIVER
+    if (i2cFaultLatched[device]) {
+        state->error = true;
+        return false;
+    }
+    i2cIsrEventCount[device] = 0;
+#endif
+
+#ifndef USE_SERVO_DRIVER
     timeUs_t timeoutStartUs = microsISR();
+#endif
 
     state->addr = addr_ << 1;
     state->reg = reg_;
@@ -266,11 +357,19 @@ bool i2cReadBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len, u
 
     if (!(I2Cx->CR2 & I2C_IT_EVT)) {                                    // if we are restarting the driver
         if (!(I2Cx->CR1 & I2C_CR1_START)) {                             // ensure sending a start
+#ifdef USE_SERVO_DRIVER
+            // Bounded like the ISR waits (50 us, not 10 ms)
+            if (!i2cWaitCr1BitsClear(I2Cx, I2C_CR1_STOP)) {
+                i2cHandleFault(device, I2Cx);
+                return false;
+            }
+#else
             while (I2Cx->CR1 & I2C_CR1_STOP) {                          // wait for any stop to finish sending
                 if (cmpTimeUs(microsISR(), timeoutStartUs) >= I2C_TIMEOUT_US) {
                     return i2cHandleHardwareFailure(device);
                 }
             }
+#endif
             I2C_GenerateSTART(I2Cx, ENABLE);                            // send the start for the new job
         }
         I2C_ITConfig(I2Cx, I2C_IT_EVT | I2C_IT_ERR, ENABLE);            // allow the interrupts to fire off again
@@ -290,6 +389,13 @@ static void i2c_er_handler(I2CDevice device) {
 
     i2cState_t *state = &i2cDevice[device].state;
 
+#ifdef USE_SERVO_DRIVER
+    if (!i2cCountIsrEvent(device, I2Cx)) {
+        I2Cx->SR1 &= ~(I2C_SR1_BERR | I2C_SR1_ARLO | I2C_SR1_AF | I2C_SR1_OVR);
+        return;
+    }
+#endif
+
     // Read the I2C1 status register
     volatile uint32_t SR1Register = I2Cx->SR1;
 
@@ -302,9 +408,24 @@ static void i2c_er_handler(I2CDevice device) {
         I2C_ITConfig(I2Cx, I2C_IT_BUF, DISABLE);                                // disable the RXNE/TXE interrupt - prevent the ISR tailchaining onto the ER (hopefully)
         if (!(SR1Register & I2C_SR1_ARLO) && !(I2Cx->CR1 & I2C_CR1_STOP)) {     // if we dont have an ARLO error, ensure sending of a stop
             if (I2Cx->CR1 & I2C_CR1_START) {                                    // We are currently trying to send a start, this is very bad as start, stop will hang the peripheral
+#ifdef USE_SERVO_DRIVER
+                // Bounded waits: a bus held low would otherwise hang the MCU here
+                if (!i2cWaitCr1BitsClear(I2Cx, I2C_CR1_START)) {
+                    i2cHandleFault(device, I2Cx);
+                    I2Cx->SR1 &= ~(I2C_SR1_BERR | I2C_SR1_ARLO | I2C_SR1_AF | I2C_SR1_OVR);
+                    return;
+                }
+                I2C_GenerateSTOP(I2Cx, ENABLE);
+                if (!i2cWaitCr1BitsClear(I2Cx, I2C_CR1_STOP)) {
+                    i2cHandleFault(device, I2Cx);
+                    I2Cx->SR1 &= ~(I2C_SR1_BERR | I2C_SR1_ARLO | I2C_SR1_AF | I2C_SR1_OVR);
+                    return;
+                }
+#else
                 while (I2Cx->CR1 & I2C_CR1_START) {; }                         // wait for any start to finish sending
                 I2C_GenerateSTOP(I2Cx, ENABLE);                                 // send stop to finalise bus transaction
                 while (I2Cx->CR1 & I2C_CR1_STOP) {; }                          // wait for stop to finish sending
+#endif
                 i2cInit(device);                                                // reset and configure the hardware
             }
             else {
@@ -325,6 +446,12 @@ void i2c_ev_handler(I2CDevice device) {
 
     static uint8_t subaddress_sent, final_stop;                                 // flag to indicate if subaddess sent, flag to indicate final bus condition
     static int8_t index;                                                        // index is signed -1 == send the subaddress
+#ifdef USE_SERVO_DRIVER
+    if (!i2cCountIsrEvent(device, I2Cx)) {
+        return;
+    }
+#endif
+
     uint8_t SReg_1 = I2Cx->SR1;                                                 // read the status register here
 
     if (SReg_1 & I2C_SR1_SB) {                                                  // we just sent a start - EV5 in ref manual
@@ -402,7 +529,14 @@ void i2c_ev_handler(I2CDevice device) {
             }
         }
         // we must wait for the start to clear, otherwise we get constant BTF
+#ifdef USE_SERVO_DRIVER
+        if (!i2cWaitCr1BitsClear(I2Cx, I2C_CR1_START)) {                // bounded: a bus held low would hang the MCU
+            i2cHandleFault(device, I2Cx);
+            return;
+        }
+#else
         while (I2Cx->CR1 & I2C_CR1_START) {; }
+#endif
     }
     else if (SReg_1 & I2C_SR1_RXNE) {                                 // Byte received - EV7
         state->read_p[index++] = (uint8_t)I2Cx->DR;
@@ -428,6 +562,9 @@ void i2c_ev_handler(I2CDevice device) {
         subaddress_sent = 0;                                            // reset this here
         if (final_stop)                                                 // If there is a final stop and no more jobs, bus is inactive, disable interrupts to prevent BTF
             I2C_ITConfig(I2Cx, I2C_IT_EVT | I2C_IT_ERR, DISABLE);       // Disable EVT and ERR interrupts while bus inactive
+#ifdef USE_SERVO_DRIVER
+        i2cConsecutiveFaults[device] = 0;                               // transfer completed: reset the fault count
+#endif
         state->busy = 0;
     }
 }
