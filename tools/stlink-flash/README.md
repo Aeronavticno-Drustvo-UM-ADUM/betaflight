@@ -16,6 +16,14 @@ tools/stlink-flash/flash.sh              # flash the newest hex for the target
   (no probe, permissions, wrong flash algorithm, read protection, SWD wiring).
 - After the first flash run `defaults` then `save` in the CLI: the config saved in flash is only replaced then.
 
+## Troubleshooting (Linux, learned 2026-12-12)
+
+- **"No ST-Link on USB"** while the ST-Link is plugged in: check `journalctl -k | grep -i usb | tail`. `device descriptor
+  read/64, error -71` (or `can't set config #1, error -71`) is a USB protocol error: cable, port or hub. Replug,
+  try another cable or port; the STLINK-V3 must show in `lsusb` as `0483:3754`.
+- Flight controllers also use ST's vendor id 0483 (`0483:5740` VCP, `0483:df11` DFU): they are not an ST-Link.
+  Before 2026-12-12 `flash.sh` took any 0483 device for an ST-Link and wrongly blamed permissions.
+
 ## Troubleshooting (macOS, learned 2026-11-21)
 
 - **Probe hangs while programming:** reads, chip ID, erase and RAM writes work, but every flash write stops after

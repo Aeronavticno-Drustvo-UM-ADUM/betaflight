@@ -88,11 +88,14 @@ if ! run_quiet "${PYOCD}" list; then
     die "pyocd could not list probes" "Output: ${OUT}"
 fi
 if ! grep -qiE 'st-?link' <<<"${OUT}"; then
-    if lsusb 2>/dev/null | grep -qi '0483:'; then
-        die "An ST device is on USB but pyocd cannot open it (permissions)" \
+    # ST-Link product ids only: flight controllers also use vendor 0483 (e.g. 0483:5740 VCP, 0483:df11 DFU)
+    if lsusb 2>/dev/null | grep -qiE '0483:(3744|3748|374b|374d|374e|374f|3752|3753|3754|3755|3757)'; then
+        die "An ST-Link is on USB but pyocd cannot open it (permissions)" \
             "Run ${HERE}/fix_permissions.sh once, then unplug and replug the ST-Link"
     fi
-    die "No ST-Link found" "Check the USB cable and that the ST-Link is plugged in" "lsusb should list ID 0483:xxxx"
+    die "No ST-Link on USB" "Check the USB cable/port and that the ST-Link is plugged in" \
+        "lsusb should list an STLINK (0483:3748 V2, 0483:374b V2-1, 0483:3754 V3...)" \
+        "Kernel log: journalctl -k | grep -i usb | tail  ('error -71' = bad cable/port/hub, try another)"
 fi
 ok "Probe: $(grep -iE 'st-?link' <<<"${OUT}" | head -n1 | sed 's/  */ /g')"
 
@@ -119,7 +122,16 @@ if [ -n "${PYOCD_TARGET:-}" ]; then
     CHIP="${PYOCD_TARGET}"
     info "Using PYOCD_TARGET=${CHIP} (no chip detection)"
 else
-    detect_target || die "Cannot read the chip over SWD" \
+    if ! detect_target; then
+        # target voltage as seen by the probe (openocd prints it; pyocd does not)
+        VOLTAGE="$(timeout 15 openocd -f interface/stlink.cfg -c "init" -c "exit" 2>&1 \
+            | grep -oE 'Target voltage: [0-9.]+' | awk '{print $3}')"
+        if [ -n "${VOLTAGE}" ] && awk -v v="${VOLTAGE}" 'BEGIN { exit !(v < 1.5) }'; then
+            die "Board not powered (target voltage ${VOLTAGE} V)" "Power the board, then rerun"
+        fi
+        [ -n "${VOLTAGE}" ] && info "Target voltage ${VOLTAGE} V (powered)"
+    fi
+    [ -n "${DEV_ID_RAW:-}" ] || die "Cannot read the chip over SWD" \
         "Is the SWD cable connected (SWDIO, SWCLK, GND, 3V3)?" \
         "Is the board powered? Try holding NRST while running the script" \
         "Last output: $(tail -n1 <<<"${OUT}")"
