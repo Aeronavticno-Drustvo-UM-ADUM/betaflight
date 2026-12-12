@@ -101,6 +101,8 @@ docker build -t inav-build --build-arg USER_ID="$(id -u)" --build-arg GROUP_ID="
 
 The image is built with your UID/GID, so files in `obj/` stay owned by you. Its default entrypoint is INAV's cmake/ninja script, so every command below replaces it with `--entrypoint`. This Makefile expects arm-none-eabi-gcc 9.3.1 and stops on any other version; `GCC_REQUIRED_VERSION=10.3.1` accepts the one in the image.
 
+Short form: `./build.sh SATELLITEBOARD [make args...]` (also `SITL`, `clean_<TARGET>`, `targets`; `./build.sh` alone prints the usage). It runs the command below.
+
 Firmware (SATELLITEBOARD), run in this directory:
 
 ```bash
