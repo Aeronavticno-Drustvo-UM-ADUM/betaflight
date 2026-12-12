@@ -145,6 +145,7 @@ static volatile uint16_t i2cErrorCount = 0;
 static volatile bool i2cFaultLatched[I2CDEV_COUNT];
 static volatile uint8_t i2cConsecutiveFaults[I2CDEV_COUNT];
 static volatile uint16_t i2cIsrEventCount[I2CDEV_COUNT];
+static volatile bool i2cStartSeen[I2CDEV_COUNT];     // SB event seen in the current transfer
 
 // Waits until the given CR1 bits clear, at most I2C_WAIT_LIMIT_US; returns false on timeout
 static bool i2cWaitCr1BitsClear(I2C_TypeDef *I2Cx, uint16_t bits)
@@ -249,6 +250,7 @@ bool i2cWriteBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len_,
         return false;
     }
     i2cIsrEventCount[device] = 0;
+    i2cStartSeen[device] = false;
 #endif
 
 #ifndef USE_SERVO_DRIVER
@@ -266,6 +268,14 @@ bool i2cWriteBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len_,
     state->error = false;
 
     if (!(I2Cx->CR2 & I2C_IT_EVT)) {                                    // if we are restarting the driver
+#ifdef USE_SERVO_DRIVER
+        // START still pending while the driver is idle: left over from an aborted transfer, the peripheral
+        // is stuck; count it as a fault instead of re-enabling the interrupts (interrupt storm)
+        if (I2Cx->CR1 & I2C_CR1_START) {
+            i2cHandleFault(device, I2Cx);
+            return false;
+        }
+#endif
         if (!(I2Cx->CR1 & I2C_CR1_START)) {                             // ensure sending a start
 #ifdef USE_SERVO_DRIVER
             // Bounded like the ISR waits (50 us, not 10 ms)
@@ -339,6 +349,7 @@ bool i2cReadBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len, u
         return false;
     }
     i2cIsrEventCount[device] = 0;
+    i2cStartSeen[device] = false;
 #endif
 
 #ifndef USE_SERVO_DRIVER
@@ -356,6 +367,14 @@ bool i2cReadBuffer(I2CDevice device, uint8_t addr_, uint8_t reg_, uint8_t len, u
     state->error = false;
 
     if (!(I2Cx->CR2 & I2C_IT_EVT)) {                                    // if we are restarting the driver
+#ifdef USE_SERVO_DRIVER
+        // START still pending while the driver is idle: left over from an aborted transfer, the peripheral
+        // is stuck; count it as a fault instead of re-enabling the interrupts (interrupt storm)
+        if (I2Cx->CR1 & I2C_CR1_START) {
+            i2cHandleFault(device, I2Cx);
+            return false;
+        }
+#endif
         if (!(I2Cx->CR1 & I2C_CR1_START)) {                             // ensure sending a start
 #ifdef USE_SERVO_DRIVER
             // Bounded like the ISR waits (50 us, not 10 ms)
@@ -458,6 +477,9 @@ void i2c_ev_handler(I2CDevice device) {
         I2Cx->CR1 &= ~I2C_CR1_POS;                                              // reset the POS bit so ACK/NACK applied to the current byte
         I2C_AcknowledgeConfig(I2Cx, ENABLE);                                    // make sure ACK is on
         index = 0;                                                              // reset the index
+#ifdef USE_SERVO_DRIVER
+        i2cStartSeen[device] = true;
+#endif
         if (state->reading && (subaddress_sent || 0xFF == state->reg)) {          // we have sent the subaddr
             subaddress_sent = 1;                                                // make sure this is set in case of no subaddress, so following code runs correctly
             if (state->bytes == 2)
@@ -558,7 +580,13 @@ void i2c_ev_handler(I2CDevice device) {
                 I2C_ITConfig(I2Cx, I2C_IT_BUF, DISABLE);                // disable TXE to allow the buffer to flush
         }
     }
-    if (index == state->bytes + 1) {                                           // we have completed the current job
+#ifdef USE_SERVO_DRIVER
+    // index is static: a value left over from an earlier transfer is no completion without this transfer's START
+    const bool jobComplete = (index == state->bytes + 1) && i2cStartSeen[device];
+#else
+    const bool jobComplete = (index == state->bytes + 1);
+#endif
+    if (jobComplete) {                                                          // we have completed the current job
         subaddress_sent = 0;                                            // reset this here
         if (final_stop)                                                 // If there is a final stop and no more jobs, bus is inactive, disable interrupts to prevent BTF
             I2C_ITConfig(I2Cx, I2C_IT_EVT | I2C_IT_ERR, DISABLE);       // Disable EVT and ERR interrupts while bus inactive
